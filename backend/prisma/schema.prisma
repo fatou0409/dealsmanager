@@ -1,0 +1,103 @@
+
+model ObjectiveHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  period    String
+  values    Json     // snapshot: { ca, marge, visite, one2one, workshop }
+  by        String   // email ou id de l'utilisateur ayant fait le snapshot
+  ts        DateTime @default(now())
+}
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  BUSINESS_DEVELOPER
+  GUEST
+}
+
+enum DealStatus {
+  DRAFT
+  OPEN
+  WON
+  LOST
+}
+
+enum VisitStatus {
+  PLANNED
+  DONE
+  CANCELED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  name         String?
+  role         Role          @default(GUEST)
+  isActive     Boolean       @default(true)
+  deals        Deal[]        @relation("UserDeals")
+  visits       Visit[]
+  objectives   Objective[]
+  objectiveHistories ObjectiveHistory[]
+  histories    DealHistory[] @relation("UserDealHistories")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Deal {
+  id        String        @id @default(cuid())
+  title     String
+  secteur   String?
+  projets   String?
+  amount    Int           @default(0)
+  status    DealStatus    @default(DRAFT)
+  ownerId   String?
+  owner     User?         @relation("UserDeals", fields: [ownerId], references: [id])
+  visits    Visit[]
+  histories DealHistory[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model DealHistory {
+  id          String   @id @default(cuid())
+  dealId      String
+  deal        Deal     @relation(fields: [dealId], references: [id])
+  changedById String?
+  changedBy   User?    @relation("UserDealHistories", fields: [changedById], references: [id])
+  changedAt   DateTime @default(now())
+  diff        Json
+}
+
+model Visit {
+  id        String      @id @default(cuid())
+  dealId    String
+  deal      Deal        @relation(fields: [dealId], references: [id])
+  date      DateTime
+  notes     String?
+  status    VisitStatus @default(PLANNED)
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id])
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model Objective {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  period    String // ex: "2025-S1" ou "2025-09"
+  target    Int      @default(0)
+  achieved  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
